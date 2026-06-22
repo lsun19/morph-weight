@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>演示 A · Morph 权重科普</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;600;700&display=swap" rel="stylesheet" onerror="this.remove()" />
+  <style>
+  /* ===== 自包含样式（可独立部署，无需外部 CSS） ===== */
+  :root{--c-primary:#3B82F6;--c-cyan:#06B6D4;--c-cyan-bright:#22D3EE;--bg-0:#0F172A;--bg-2:#111827;--bg-panel:rgba(30,41,59,.6);--t-strong:#F1F5F9;--t-muted:#94A3B8;--c-danger:#EF4444;--c-warn:#F59E0B;--grid-line:rgba(148,163,184,.10);--border-soft:rgba(148,163,184,.18);--radius:14px;--font:"Noto Sans","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);color:var(--t-strong);background:radial-gradient(1200px 600px at 15% -10%,rgba(59,130,246,.16),transparent 60%),radial-gradient(1000px 500px at 110% 10%,rgba(6,182,212,.14),transparent 55%),linear-gradient(180deg,var(--bg-0),var(--bg-2));background-attachment:fixed;min-height:100vh;line-height:1.6;font-size:15px;-webkit-font-smoothing:antialiased;}
+  body::before{content:"";position:fixed;inset:0;background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;mask-image:radial-gradient(ellipse 100% 80% at 50% 0%,black 40%,transparent 100%);}
+  .demo-nav{position:relative;z-index:1;display:flex;align-items:center;gap:14px;max-width:1120px;margin:0 auto;padding:22px 24px 0;}
+  .demo-nav .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--c-cyan-bright);border:1px solid var(--border-soft);border-radius:999px;padding:5px 14px;background:rgba(34,211,238,.06);}
+  .demo-nav .title{font-size:14px;font-weight:600;}
+  .demo-head{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:18px 24px 8px;}
+  .demo-head h1{font-size:26px;font-weight:700;}
+  .demo-head .lead{color:var(--t-muted);margin-top:8px;max-width:820px;}
+  .stage{position:relative;z-index:1;display:grid;grid-template-columns:1.6fr 1fr;gap:24px;max-width:1120px;margin:18px auto 0;padding:0 24px 60px;}
+  .canvas-card,.control-card{background:var(--bg-panel);border:1px solid var(--border-soft);border-radius:var(--radius);padding:18px;backdrop-filter:blur(10px);}
+  .canvas-card{display:flex;flex-direction:column;}
+  .canvas-card canvas{width:100%;height:auto;display:block;border-radius:10px;background:var(--bg-2);}
+  .canvas-card .caption{color:var(--t-muted);font-size:12.5px;margin-top:12px;}
+  .control-card h4{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--c-cyan-bright);margin-bottom:14px;}
+  .ctl{margin-bottom:22px;}
+  .ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;color:var(--t-strong);}
+  .ctl label .val{color:var(--c-cyan-bright);font-variant-numeric:tabular-nums;font-weight:600;}
+  input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:999px;background:linear-gradient(90deg,var(--c-primary),var(--c-cyan-bright));outline:none;cursor:pointer;}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--t-strong);border:3px solid var(--c-cyan);box-shadow:0 0 10px rgba(34,211,238,.6);cursor:pointer;}
+  input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--t-strong);border:3px solid var(--c-cyan);box-shadow:0 0 10px rgba(34,211,238,.6);cursor:pointer;}
+  .switch-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:13px;}
+  .switch{position:relative;width:42px;height:22px;border-radius:999px;background:var(--bg-2);border:1px solid var(--border-soft);cursor:pointer;flex:none;transition:background .2s;}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--t-muted);transition:transform .2s,background .2s;}
+  .switch.on{background:rgba(34,211,238,.25);}
+  .switch.on::after{transform:translateX(20px);background:var(--c-cyan-bright);}
+  .btn{display:inline-block;padding:9px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;background:linear-gradient(135deg,var(--c-primary),var(--c-cyan));color:#fff;border:none;transition:filter .2s,transform .1s;}
+  .btn:hover{filter:brightness(1.1);}.btn:active{transform:scale(.97);}
+  .btn.ghost{background:transparent;border:1px solid var(--border-soft);color:var(--t-muted);}
+  .readout{background:var(--bg-2);border:1px solid var(--border-soft);border-radius:10px;padding:14px;font-size:13px;}
+  .readout .row{display:flex;justify-content:space-between;padding:4px 0;}
+  .readout .row span:first-child{color:var(--t-muted);}
+  .readout .row span:last-child{font-variant-numeric:tabular-nums;color:var(--c-cyan-bright);font-weight:600;}
+  .note{font-size:12.5px;color:var(--t-muted);border-left:2px solid var(--c-cyan);padding-left:12px;margin-top:18px;}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12px;color:var(--t-muted);}
+  .legend .item{display:flex;align-items:center;gap:6px;}
+  .legend .dot{width:10px;height:10px;border-radius:50%;}
+  code{background:var(--bg-2);padding:1px 5px;border-radius:4px;font-size:12px;color:var(--c-cyan-bright);}
+  footer{position:relative;z-index:1;text-align:center;color:var(--t-muted);font-size:12px;padding:30px 24px 50px;}
+  @media (max-width:900px){.stage{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <nav class="demo-nav">
+    <span class="eyebrow">Equipment Morph · 演示 A</span>
+    <span class="title">Morph 权重科普</span>
+  </nav>
+
+  <header class="demo-head">
+    <h1>Morph Target 就是「一张顶点位移表 + 一个权重」</h1>
+    <p class="lead">每个顶点预存了「该往哪挪、挪多远」的增量（delta）。运行时给一个 0~1 的权重 w：当前位置 = 基础位置 + w × 增量。拖动下面的滑块，看网格如何从「基础形」线性滑向「目标形」。</p>
+  </header>
+
+  <div class="stage">
+    <div class="canvas-card">
+      <canvas id="cv" width="640" height="460"></canvas>
+      <div class="legend">
+        <div class="item"><span class="dot" style="background:#475569"></span>基础形（w=0，偏瘦）</div>
+        <div class="item"><span class="dot" style="background:#22D3EE"></span>目标形（w=1，偏壮）</div>
+        <div class="item"><span class="dot" style="background:#3B82F6"></span>当前形（按权重插值）</div>
+        <div class="item"><span class="dot" style="background:#F59E0B"></span>增量向量 delta</div>
+      </div>
+      <p class="caption"><strong>怎么看这张图：</strong>这是把角色躯干在胸口高度<strong>横切一刀</strong>、再<strong>从头顶往下俯视</strong>看到的「身体剖面」（右上角小图标出了切面位置）。上方=胸（前），下方=背（后），左右=两肩侧——<strong>左右两肩的跨度明显大于胸—背的厚度</strong>，所以剖面是个横着的椭圆。瘦/壮两种体型的护甲剖面顶点一一对应，护甲外形随权重在两者间过渡。引擎里这一步发生在<strong>蒙皮之前</strong>。</p>
+    </div>
+
+    <div class="control-card">
+      <h4>控制</h4>
+      <div class="ctl">
+        <label>权重 weight (w) <span class="val" id="wVal">0.00</span></label>
+        <input type="range" id="w" min="0" max="1" step="0.01" value="0" />
+      </div>
+
+      <div class="switch-row">
+        <div class="switch" id="swArrow"></div><span>显示增量向量 delta</span>
+      </div>
+      <div class="switch-row">
+        <div class="switch on" id="swGhost"></div><span>显示基础形 / 目标形参照</span>
+      </div>
+      <div class="switch-row">
+        <div class="switch on" id="swGuide"></div><span>显示视角说明 / 方位标注</span>
+      </div>
+
+      <div style="display:flex; gap:8px; margin:14px 0 20px;">
+        <button class="btn" id="play">▶ 自动播放</button>
+        <button class="btn ghost" id="reset">重置</button>
+      </div>
+
+      <h4>实时数值</h4>
+      <div class="readout">
+        <div class="row"><span>公式</span><span>P = P₀ + w · Δ</span></div>
+        <div class="row"><span>权重 w</span><span id="rW">0.00</span></div>
+        <div class="row"><span>采样顶点 #<span id="rIdx">0</span> 的 Δ</span><span id="rDelta">(0, 0)</span></div>
+        <div class="row"><span>该点当前位移</span><span id="rCur">(0, 0)</span></div>
+      </div>
+
+      <p class="note">点击画布上任意一个顶点，可切换「采样顶点」，观察单个顶点的 delta 与当前位移如何随 w 变化。这正是 <code>UMorphTarget</code> 里每个 <code>FMorphTargetDelta</code> 存储的内容。</p>
+    </div>
+  </div>
+
+  <footer>演示 A · Morph 权重科普 · 拖动滑块或点击顶点交互 · 纯静态零依赖</footer>
+
+  <script>
+  (function () {
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+
+    // 基础形（瘦）与目标形（壮）的护甲剖面顶点。两组顶点一一对应（拓扑相同）。
+    // 横向椭圆：左右=两肩跨度（大），上下=胸→背厚度（小），符合真实躯干俯视截面。
+    const base = [
+      [320, 168], [390, 180], [441, 212], [460, 256], [441, 300], [390, 332],
+      [320, 344], [250, 332], [199, 300], [180, 256], [199, 212], [250, 180]
+    ];
+    const target = [
+      [320, 148], [409, 162], [474, 202], [498, 256], [474, 310], [409, 350],
+      [320, 364], [231, 350], [166, 310], [142, 256], [166, 202], [231, 162]
+    ];
+    const N = base.length;
+
+    let w = 0;
+    let showArrow = false;
+    let showGhost = true;
+    let showGuide = true;
+    let sampleIdx = 3;
+    let playing = false;
+    let playT = 0;
+
+    const lerp = (a, b, t) => a + (b - a) * t;
+    function cur(i) {
+      return [lerp(base[i][0], target[i][0], w), lerp(base[i][1], target[i][1], w)];
+    }
+    function delta(i) {
+      return [target[i][0] - base[i][0], target[i][1] - base[i][1]];
+    }
+
+    function polygon(pts, opts) {
+      ctx.beginPath();
+      pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+      ctx.closePath();
+      if (opts.fill) { ctx.fillStyle = opts.fill; ctx.fill(); }
+      if (opts.stroke) { ctx.strokeStyle = opts.stroke; ctx.lineWidth = opts.lw || 2; ctx.setLineDash(opts.dash || []); ctx.stroke(); ctx.setLineDash([]); }
+    }
+
+    function arrow(x1, y1, x2, y2, color) {
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+      if (len < 2) return;
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      const a = Math.atan2(dy, dx), s = 7;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - s * Math.cos(a - 0.4), y2 - s * Math.sin(a - 0.4));
+      ctx.lineTo(x2 - s * Math.cos(a + 0.4), y2 - s * Math.sin(a + 0.4));
+      ctx.closePath(); ctx.fill();
+    }
+
+    // 右上角「视角说明」小图：站姿小人 + 胸口切面 + 俯视眼睛
+    function drawViewGuide() {
+      const ox = 506, oy = 26, bw = 116, bh = 132;
+      ctx.save();
+      ctx.fillStyle = 'rgba(15,23,42,0.72)';
+      ctx.strokeStyle = 'rgba(148,163,184,0.28)'; ctx.lineWidth = 1;
+      roundRect(ox, oy, bw, bh, 8); ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#94A3B8'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('视角说明', ox + bw / 2, oy + 16);
+
+      const fx = ox + 40, fy = oy + 34; // 小人锚点
+      // 站姿小人（正视）
+      ctx.strokeStyle = '#64748B'; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(100,116,139,0.35)';
+      ctx.beginPath(); ctx.arc(fx, fy + 8, 6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(100,116,139,0.5)'; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); // 躯干
+      ctx.moveTo(fx - 9, fy + 16); ctx.lineTo(fx + 9, fy + 16);
+      ctx.lineTo(fx + 7, fy + 64); ctx.lineTo(fx - 7, fy + 64); ctx.closePath();
+      ctx.fillStyle = 'rgba(100,116,139,0.35)'; ctx.fill(); ctx.stroke();
+      // 手臂
+      ctx.beginPath(); ctx.moveTo(fx - 9, fy + 20); ctx.lineTo(fx - 16, fy + 44);
+      ctx.moveTo(fx + 9, fy + 20); ctx.lineTo(fx + 16, fy + 44); ctx.stroke();
+      // 腿
+      ctx.beginPath(); ctx.moveTo(fx - 4, fy + 64); ctx.lineTo(fx - 6, fy + 86);
+      ctx.moveTo(fx + 4, fy + 64); ctx.lineTo(fx + 6, fy + 86); ctx.stroke();
+
+      // 胸口切面（青色虚线，横切）
+      const cutY = fy + 28;
+      ctx.strokeStyle = '#22D3EE'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(fx - 24, cutY); ctx.lineTo(fx + 52, cutY); ctx.stroke();
+      ctx.setLineDash([]);
+      // 切面椭圆（示意截面）
+      ctx.strokeStyle = 'rgba(34,211,238,0.55)';
+      ctx.beginPath(); ctx.ellipse(fx, cutY, 11, 3, 0, 0, Math.PI * 2); ctx.stroke();
+
+      // 俯视眼睛 + 向下箭头
+      ctx.fillStyle = '#22D3EE'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('俯视', fx + 30, cutY - 14);
+      arrowMini(fx + 38, cutY - 10, fx + 38, cutY - 1, '#22D3EE');
+
+      ctx.textAlign = 'center'; ctx.fillStyle = '#94A3B8';
+      ctx.fillText('胸口横切 · 从上往下看', ox + bw / 2, oy + bh - 8);
+      ctx.restore();
+    }
+    function arrowMini(x1, y1, x2, y2, color) {
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - 3, y2 - 4); ctx.lineTo(x2 + 3, y2 - 4); ctx.closePath(); ctx.fill();
+    }
+    function roundRect(x, y, w_, h_, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.arcTo(x + w_, y, x + w_, y + h_, r);
+      ctx.arcTo(x + w_, y + h_, x, y + h_, r); ctx.arcTo(x, y + h_, x, y, r);
+      ctx.arcTo(x, y, x + w_, y, r); ctx.closePath();
+    }
+
+    // 主图四周方位标注
+    function drawOrientation() {
+      ctx.save();
+      ctx.fillStyle = 'rgba(148,163,184,0.85)'; ctx.font = '600 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('前 / 胸', 320, 128);
+      ctx.fillText('后 / 背', 320, 396);
+      ctx.save(); ctx.translate(116, 256); ctx.rotate(-Math.PI / 2);
+      ctx.fillText('左肩侧', 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(526, 256); ctx.rotate(Math.PI / 2);
+      ctx.fillText('右肩侧', 0, 0); ctx.restore();
+      // 双向标注：两肩跨度 vs 胸-背厚度
+      ctx.fillStyle = 'rgba(34,211,238,0.6)'; ctx.font = '11px sans-serif';
+      ctx.fillText('← 两肩跨度（大）→', 320, 256);
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      // 中线（前-后方向）
+      ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.moveTo(320, 138); ctx.lineTo(320, 382); ctx.stroke(); ctx.setLineDash([]);
+
+      if (showGuide) drawOrientation();
+
+      if (showGhost) {
+        polygon(base, { stroke: 'rgba(71,85,105,0.95)', lw: 1.5, dash: [5, 5] });
+        polygon(target, { stroke: 'rgba(34,211,238,0.45)', lw: 1.5, dash: [2, 4] });
+      }
+
+      const curPts = base.map((_, i) => cur(i));
+      polygon(curPts, { fill: 'rgba(59,130,246,0.14)', stroke: '#3B82F6', lw: 2.5 });
+
+      if (showArrow) {
+        for (let i = 0; i < N; i++) {
+          arrow(base[i][0], base[i][1], curPts[i][0], curPts[i][1], 'rgba(245,158,11,0.85)');
+        }
+      }
+
+      for (let i = 0; i < N; i++) {
+        const p = curPts[i];
+        const isSample = i === sampleIdx;
+        ctx.beginPath();
+        ctx.arc(p[0], p[1], isSample ? 7 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = isSample ? '#F59E0B' : '#22D3EE';
+        ctx.fill();
+        if (isSample) {
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+          arrow(base[i][0], base[i][1], target[i][0], target[i][1], 'rgba(245,158,11,0.4)');
+        }
+      }
+
+      if (showGuide) drawViewGuide();
+      updateReadout(curPts);
+    }
+
+    function updateReadout(curPts) {
+      document.getElementById('wVal').textContent = w.toFixed(2);
+      document.getElementById('rW').textContent = w.toFixed(2);
+      document.getElementById('rIdx').textContent = sampleIdx;
+      const d = delta(sampleIdx);
+      document.getElementById('rDelta').textContent = `(${d[0].toFixed(0)}, ${d[1].toFixed(0)})`;
+      const cd = [curPts[sampleIdx][0] - base[sampleIdx][0], curPts[sampleIdx][1] - base[sampleIdx][1]];
+      document.getElementById('rCur').textContent = `(${cd[0].toFixed(1)}, ${cd[1].toFixed(1)})`;
+    }
+
+    const slider = document.getElementById('w');
+    slider.addEventListener('input', e => { w = parseFloat(e.target.value); playing = false; document.getElementById('play').textContent = '▶ 自动播放'; draw(); });
+
+    document.getElementById('swArrow').addEventListener('click', function () { this.classList.toggle('on'); showArrow = this.classList.contains('on'); draw(); });
+    document.getElementById('swGhost').addEventListener('click', function () { this.classList.toggle('on'); showGhost = this.classList.contains('on'); draw(); });
+    document.getElementById('swGuide').addEventListener('click', function () { this.classList.toggle('on'); showGuide = this.classList.contains('on'); draw(); });
+
+    document.getElementById('reset').addEventListener('click', () => { w = 0; slider.value = 0; playing = false; document.getElementById('play').textContent = '▶ 自动播放'; draw(); });
+
+    document.getElementById('play').addEventListener('click', function () {
+      playing = !playing;
+      this.textContent = playing ? '⏸ 暂停' : '▶ 自动播放';
+      if (playing) { playT = w; requestAnimationFrame(tick); }
+    });
+
+    let dir = 1;
+    function tick() {
+      if (!playing) return;
+      playT += 0.008 * dir;
+      if (playT >= 1) { playT = 1; dir = -1; }
+      else if (playT <= 0) { playT = 0; dir = 1; }
+      w = playT; slider.value = w; draw();
+      requestAnimationFrame(tick);
+    }
+
+    cv.addEventListener('click', e => {
+      const r = cv.getBoundingClientRect();
+      const mx = (e.clientX - r.left) * (W / r.width);
+      const my = (e.clientY - r.top) * (H / r.height);
+      let best = -1, bd = 1e9;
+      const curPts = base.map((_, i) => cur(i));
+      for (let i = 0; i < N; i++) {
+        const dd = Math.hypot(curPts[i][0] - mx, curPts[i][1] - my);
+        if (dd < bd) { bd = dd; best = i; }
+      }
+      if (bd < 22) { sampleIdx = best; draw(); }
+    });
+
+    draw();
+  })();
+  </script>
+</body>
+</html>
