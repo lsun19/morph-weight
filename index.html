@@ -20,7 +20,7 @@
   .stage{position:relative;z-index:1;display:grid;grid-template-columns:1.6fr 1fr;gap:24px;max-width:1120px;margin:18px auto 0;padding:0 24px 60px;}
   .canvas-card,.control-card{background:var(--bg-panel);border:1px solid var(--border-soft);border-radius:var(--radius);padding:18px;backdrop-filter:blur(10px);}
   .canvas-card{display:flex;flex-direction:column;}
-  .canvas-card canvas{width:100%;height:auto;display:block;border-radius:10px;background:var(--bg-2);}
+  .canvas-card canvas{width:100%;height:auto;aspect-ratio:640/460;display:block;border-radius:10px;background:var(--bg-2);}
   .canvas-card .caption{color:var(--t-muted);font-size:12.5px;margin-top:12px;}
   .control-card h4{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--c-cyan-bright);margin-bottom:14px;}
   .ctl{margin-bottom:22px;}
@@ -113,7 +113,9 @@
   (function () {
     const cv = document.getElementById('cv');
     const ctx = cv.getContext('2d');
-    const W = cv.width, H = cv.height;
+    // 逻辑坐标系尺寸：下面所有顶点/标注坐标都按这个尺寸写死，
+    // 实际像素缓冲按 CSS 尺寸 × devicePixelRatio 分配，再用 setTransform 缩放上去。
+    const W = 640, H = 460;
 
     // 基础形（瘦）与目标形（壮）的护甲剖面顶点。两组顶点一一对应（拓扑相同）。
     // 横向椭圆：左右=两肩跨度（大），上下=胸→背厚度（小），符合真实躯干俯视截面。
@@ -136,6 +138,26 @@
     let playT = 0;
 
     const lerp = (a, b, t) => a + (b - a) * t;
+
+    // 按「CSS 显示尺寸 × devicePixelRatio」重建像素缓冲，保证缩放窗口/高分屏下依然清晰。
+    // 之后 setTransform 把逻辑坐标（640×460）映射到物理像素，绘制代码无需改动。
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = cv.clientWidth || W;
+      // 保持 640:460 比例，避免依赖 clientHeight（aspect-ratio 生效前可能为 0）
+      const cssH = cssW * H / W;
+      // 下限：容器窄于 640 时也不低于原始 640×460 的细节量（录屏友好）
+      const scale = Math.max(dpr, 1, W / cssW);
+      const pxW = Math.max(1, Math.round(cssW * scale));
+      const pxH = Math.max(1, Math.round(cssH * scale));
+      if (cv.width !== pxW || cv.height !== pxH) {
+        cv.width = pxW;
+        cv.height = pxH;
+      }
+      // 每帧都设：改 width/height 会重置变换矩阵，不改时也要覆盖上一帧的矩阵
+      ctx.setTransform(pxW / W, 0, 0, pxH / H, 0, 0);
+    }
+
     function cur(i) {
       return [lerp(base[i][0], target[i][0], w), lerp(base[i][1], target[i][1], w)];
     }
@@ -237,6 +259,7 @@
     }
 
     function draw() {
+      resizeCanvas();
       ctx.clearRect(0, 0, W, H);
       // 中线（前-后方向）
       ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]);
@@ -322,6 +345,24 @@
       }
       if (bd < 22) { sampleIdx = best; draw(); }
     });
+
+    // 元素尺寸变化（窗口宽度、布局断点）
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => draw()).observe(cv);
+    } else {
+      window.addEventListener('resize', draw);
+    }
+
+    // 浏览器缩放：宽窗口下画布 CSS 宽度不变，只有 devicePixelRatio 变，
+    // 所以 ResizeObserver 不会触发，需要单独监听分辨率变化。
+    let dprQuery = null;
+    function watchDpr() {
+      if (dprQuery) dprQuery.removeEventListener('change', onDprChange);
+      dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      dprQuery.addEventListener('change', onDprChange);
+    }
+    function onDprChange() { draw(); watchDpr(); }
+    if (window.matchMedia) watchDpr();
 
     draw();
   })();
